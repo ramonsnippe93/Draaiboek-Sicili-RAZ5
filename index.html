@@ -162,8 +162,9 @@ button.btn{border:0;cursor:pointer;font:inherit;font-weight:750}
 </section>
 
 <section class="page" id="kaart"><h2>Routekaart & nachten configureren</h2>
-<p class="lead">Variant A staat vast: San Vito → Marsala → Punta Braccetto → Etna Noord → Tindari → Palermo. Verdeel precies 14 nachten en bekijk de ritten. Afstanden en netto rijtijd worden online via de wegroute berekend.</p>
-<div class="controls"><div class="nights" id="nightControls"></div>
+<p class="lead">Variant A staat vast: San Vito → Marsala → Punta Braccetto → Etna Noord → Tindari → Palermo. Rais Gerbi blijft als optionele Madonie/Finale-stop beschikbaar. Verdeel precies 14 nachten en bekijk de ritten. Afstanden en netto rijtijd worden online via de wegroute berekend.</p>
+<div class="controls"><div class="toggle"><label><input type="checkbox" id="raisToggle">Rais Gerbi inschakelen</label> — optionele Madonie/Finale-stop.</div>
+<div class="nights" id="nightControls"></div>
 <div class="toolbar"><button class="btn alt" id="resetRoute">Herstel standaardroute</button></div>
 <div class="notice" id="nightWarning"></div></div>
 <div class="mapbox"><div class="stats"><div class="stat"><b id="totalKm">laden…</b><span>route km</span></div><div class="stat"><b id="totalTime">laden…</b><span>netto rijtijd</span></div><div class="stat"><b id="campCount">—</b><span>verblijfsplekken</span></div><div class="stat"><b id="nightCount">—</b><span>nachten</span></div></div><div id="routeMap"></div></div><div class="legs" id="routeLegs"></div>
@@ -271,7 +272,7 @@ const camps=[
 ["Vemacar","Bevestig de uiterste inlevertijd schriftelijk vooraf.","zien","https://www.vemacar.it/"],
 ["Palermo Airport","Mik op 08:00–08:30 aanwezig voor de vlucht van 11:00.","zien","https://www.google.com/maps/search/?api=1&query=Aeroporto+Falcone+Borsellino+Palermo"]]}
 ];
-const routeOrder=["pineta","lilybeo","luminoso","etnawine","tindari","palermo"];
+const routeOrder=["pineta","lilybeo","rais","luminoso","etnawine","tindari","palermo"];
 const routeCamps=routeOrder.map(id=>camps.find(c=>c.id===id));
 const pages=[["overzicht","Overzicht"],["kaart","Kaart & route"],["dagen","Dagen"],["praktisch","Praktisch"],["wijn","Wijn"],["wildcards","Wildcards"],...routeCamps.map(c=>[c.id,c.title])];
 const nav=document.getElementById("nav");
@@ -315,19 +316,22 @@ function renderTimeline(){
 }
 renderTimeline();
 const defs=routeCamps,state={};defs.forEach(c=>state[c.id]=c.n);const pickup={title:"Vemacar",lat:38.1373,lon:13.3576};
-function enabled(c){ return true }
+function enabled(c){
+ if(c.optional==="rais")return document.getElementById("raisToggle").checked;
+ return true
+}
 function active(){return defs.filter(enabled)}
 
 const defaultState={}; defs.forEach(c=>defaultState[c.id]=c.n);
 function saveRoute(){
- const data={nights:state};
+ const data={nights:state,rais:document.getElementById("raisToggle").checked};
  localStorage.setItem("sicilieRoute2026v2",JSON.stringify(data));
 }
 function loadRoute(){
  try{
   const d=JSON.parse(localStorage.getItem("sicilieRoute2026v2")||"null"); if(!d)return;
   Object.assign(state,d.nights||{});
-
+  document.getElementById("raisToggle").checked=!!d.rais;
  }catch(e){}
 }
 function dateNL(d){return d.toLocaleDateString("nl-NL",{day:"numeric",month:"long"});}
@@ -354,6 +358,7 @@ function draw(){ml.clearLayers();rl.clearLayers();renderDays();const cs=active()
  const nights=cs.reduce((a,c)=>a+state[c.id],0);document.getElementById("nightCount").textContent=nights;document.getElementById("campCount").textContent=cs.length;document.getElementById("nightWarning").innerHTML=nights===14?"<b>Route compleet · 14 nachten.</b> De dagplanning loopt nu t/m 20 juli.":`<b>${nights}/14 nachten verdeeld.</b> ${nights<14?"Nog "+(14-nights)+" nacht(en) toevoegen.":(nights-14)+" nacht(en) schrappen."}`;
  const fallback=L.polyline(pts.map(p=>[p.lat,p.lon]),{dashArray:"8 7",weight:4}).addTo(rl);map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lon])).pad(.06));const coords=pts.map(p=>`${p.lon},${p.lat}`).join(";");
  fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`).then(r=>r.json()).then(d=>{const r=d.routes[0];rl.removeLayer(fallback);L.geoJSON(r.geometry,{style:{weight:5,opacity:.8}}).addTo(rl);document.getElementById("totalKm").textContent=Math.round(r.distance/1000)+" km";document.getElementById("totalTime").textContent=fmt(Math.round(r.duration/60));const box=document.getElementById("routeLegs");box.innerHTML="";r.legs.forEach((l,i)=>box.insertAdjacentHTML("beforeend",`<div class="leg"><b>${pts[i].title} → ${pts[i+1].title}</b><br>${Math.round(l.distance/1000)} km · ${fmt(Math.round(l.duration/60))} netto</div>`))}).catch(()=>{document.getElementById("totalKm").textContent="offline";document.getElementById("totalTime").textContent="—"})}
+document.getElementById("raisToggle").addEventListener("change",()=>{saveRoute();controls();draw()});
 document.getElementById("resetRoute").addEventListener("click",()=>{
  localStorage.removeItem("sicilieRoute2026v2"); location.reload();
 });
